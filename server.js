@@ -16,6 +16,7 @@ const runRoutes = require('./routes/runRoutes');
 const territoryRoutes = require('./routes/territoryRoutes');
 const leaderboardRoutes = require('./routes/leaderboardRoutes');
 const statsRoutes = require('./routes/statsRoutes');
+const { ensureTokensTable } = require('./controllers/passwordController');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -134,6 +135,14 @@ app.get('/signup', optionalAuth, (req, res, next) => {
   return render('signup', 'Create account')(req, res, next);
 });
 
+// Password reset pages (public — no auth required)
+app.get('/forgot-password', (req, res) => {
+  res.render('forgot-password', { title: 'Forgot password', user: null });
+});
+app.get('/reset-password', (req, res) => {
+  res.render('reset-password', { title: 'Reset password', user: null });
+});
+
 // requirePage is now actually applied. The equivalent middleware previously
 // existed but was never attached to any route, so every page was public.
 app.get('/', requirePage, render('home', 'Dashboard'));
@@ -171,6 +180,11 @@ app.use((err, req, res, _next) => {
 // listener and calls the exported `app` per request, so listening here would
 // fight it.
 if (require.main === module) {
+  // Ensure the password-reset tokens table exists before accepting requests.
+  ensureTokensTable()
+    .then(() => logger.info('Password reset tokens table ready'))
+    .catch((err) => logger.warn({ err: err.message }, 'Could not ensure tokens table (non-fatal)'));
+
   const server = app.listen(PORT, () => {
     logger.info(`Territory Runner listening on http://localhost:${PORT}`);
     if (!process.env.MAPTILER_KEY) {
