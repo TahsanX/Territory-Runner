@@ -36,12 +36,12 @@
   }
 
   var fmt = {
-    /** Square metres read badly above a hectare; switch units by magnitude. */
+    /** Always km². A real but tiny area must not read as zero. */
     area: function (m2) {
       var v = Number(m2) || 0;
-      if (v >= 1000000) return (v / 1000000).toFixed(2) + ' km²';
-      if (v >= 10000) return (v / 10000).toFixed(2) + ' ha';
-      return Math.round(v).toLocaleString() + ' m²';
+      if (v <= 0) return '0 km²';
+      if (v < 1000) return '<0.001 km²';
+      return (v / 1000000).toFixed(3) + ' km²';
     },
 
     distance: function (km) {

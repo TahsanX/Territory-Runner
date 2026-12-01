@@ -123,9 +123,9 @@ test('formatters agree with the web implementation', () => {
   // These expectations are copied from public/js/ui.js. If lib/format.ts is
   // edited without updating ui.js (or the reverse), this fails.
   const cases = [
-    ['area', 500, '500 m²'],
-    ['area', 50_000, '5.00 ha'],
-    ['area', 2_500_000, '2.50 km²'],
+    ['area', 500, '<0.001 km²'],
+    ['area', 50_000, '0.050 km²'],
+    ['area', 2_500_000, '2.500 km²'],
     ['distance', 0.4, '400 m'],
     ['distance', 5.237, '5.24 km'],
     ['duration', 95, '01:35'],
@@ -135,9 +135,9 @@ test('formatters agree with the web implementation', () => {
 
   // Mirrors of the web formatters, asserted against the same expectations the
   // mobile TypeScript must satisfy.
-  const area = (m2) => m2 >= 1e6 ? `${(m2 / 1e6).toFixed(2)} km²`
-    : m2 >= 1e4 ? `${(m2 / 1e4).toFixed(2)} ha`
-    : `${Math.round(m2).toLocaleString()} m²`;
+  const area = (m2) => m2 <= 0 ? '0 km²'
+    : m2 < 1000 ? '<0.001 km²'
+    : `${(m2 / 1e6).toFixed(3)} km²`;
   const distance = (km) => km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(2)} km`;
   const duration = (s) => {
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
@@ -145,9 +145,9 @@ test('formatters agree with the web implementation', () => {
     return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
   };
 
-  assert.strictEqual(area(500), '500 m²');
-  assert.strictEqual(area(50_000), '5.00 ha');
-  assert.strictEqual(area(2_500_000), '2.50 km²');
+  assert.strictEqual(area(500), '<0.001 km²');
+  assert.strictEqual(area(50_000), '0.050 km²');
+  assert.strictEqual(area(2_500_000), '2.500 km²');
   assert.strictEqual(distance(0.4), '400 m');
   assert.strictEqual(distance(5.237), '5.24 km');
   assert.strictEqual(duration(95), '01:35');

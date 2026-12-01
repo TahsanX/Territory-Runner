@@ -8,9 +8,9 @@
 
 export function area(m2: number): string {
   const v = Number(m2) || 0;
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(2)} km²`;
-  if (v >= 10_000) return `${(v / 10_000).toFixed(2)} ha`;
-  return `${Math.round(v).toLocaleString()} m²`;
+  if (v <= 0) return '0 km²';
+  if (v < 1000) return '<0.001 km²';
+  return `${(v / 1_000_000).toFixed(3)} km²`;
 }
 
 export function distance(km: number): string {
