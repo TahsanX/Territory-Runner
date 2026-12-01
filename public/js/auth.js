@@ -86,22 +86,12 @@
     return data;
   }
 
+  /** The server creates the account and sends the confirmation mail via Resend. */
   async function signUp(email, password, username) {
-    var supa = getClient();
-    var { data, error } = await supa.auth.signUp({
-      email: email,
-      password: password,
-      // Read by the on_auth_user_created trigger to name the profile row.
-      options: { data: { username: username } },
-    });
-    if (error) throw new Error(error.message);
-
-    // With email confirmation enabled Supabase returns no session yet, so the
-    // caller must tell the user to check their inbox rather than redirecting.
-    if (data.session) {
-      await syncSession(data.session);
-      return { confirmed: true };
-    }
+    await window.TRApi.post('/api/auth/signup', {
+      email: email, password: password, username: username,
+    }, { allowUnauthorized: true });
+    // There is no session until the emailed link is confirmed.
     return { confirmed: false };
   }
 

@@ -5,8 +5,10 @@ const { requireAuth } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
-// Registration, login and OAuth are handled by Supabase in the browser.
-// These endpoints exchange the resulting session for httpOnly cookies.
+// Login and OAuth are handled by Supabase in the browser; the session endpoint
+// exchanges the result for httpOnly cookies. Signup runs server-side so the
+// confirmation mail is sent through Resend.
+router.post('/signup', authController.signUp);
 router.get('/config', authController.getPublicConfig);
 router.post('/session', authController.createSession);
 router.post('/logout', authController.destroySession);

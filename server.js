@@ -11,6 +11,7 @@ const logger = require('./utils/logger');
 const { healthCheck } = require('./config/database');
 const { requirePage, optionalAuth } = require('./middleware/authMiddleware');
 
+const authController = require('./controllers/authController');
 const authRoutes = require('./routes/authRoutes');
 const runRoutes = require('./routes/runRoutes');
 const territoryRoutes = require('./routes/territoryRoutes');
@@ -134,6 +135,10 @@ app.get('/signup', optionalAuth, (req, res, next) => {
   if (req.user) return res.redirect('/');
   return render('signup', 'Create account')(req, res, next);
 });
+
+// Signup confirmation (the link in the Resend email)
+app.get('/auth/confirm', authController.showConfirm);
+app.post('/auth/confirm', authController.confirmEmail);
 
 // Password reset pages (public — no auth required)
 app.get('/forgot-password', (req, res) => {

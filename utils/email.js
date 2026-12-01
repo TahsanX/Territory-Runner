@@ -92,5 +92,61 @@ async function sendPasswordResetEmail(to, resetUrl) {
   return data;
 }
 
-module.exports = { sendPasswordResetEmail };
+/**
+ * Send the "confirm your email" message for a new account.
+ *
+ * @param {string} to         Recipient email address
+ * @param {string} confirmUrl Full URL including the token_hash query parameter
+ */
+async function sendSignupConfirmationEmail(to, confirmUrl) {
+  const client = getClient();
+
+  const { data, error } = await client.emails.send({
+    from: FROM,
+    to: [to],
+    subject: 'Confirm your Territory Runner account',
+    html: `
+      <!DOCTYPE html>
+      <html lang="en">
+      <head><meta charset="UTF-8"></head>
+      <body style="margin:0;padding:40px 20px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f8fafc;">
+        <div style="max-width:420px;margin:0 auto;background:#ffffff;border-radius:12px;padding:40px;">
+          <h1 style="margin:0 0 8px;font-size:20px;color:#1e293b;">Territory Runner</h1>
+          <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#334155;">
+            Thanks for signing up. Confirm your email address to activate your account.
+          </p>
+          <p style="margin:0 0 24px;">
+            <a href="${confirmUrl}" target="_blank" style="display:inline-block;background:#2563eb;border-radius:8px;padding:12px 28px;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;">Confirm email</a>
+          </p>
+          <p style="margin:0 0 8px;font-size:12px;color:#94a3b8;">
+            If you did not create this account, you can safely ignore this email.
+          </p>
+          <p style="margin:0;font-size:12px;color:#94a3b8;word-break:break-all;">
+            Or copy this link: <a href="${confirmUrl}" style="color:#2563eb;">${confirmUrl}</a>
+          </p>
+        </div>
+      </body>
+      </html>
+    `,
+    text: [
+      'Confirm your Territory Runner account',
+      '',
+      'Visit the link below to activate your account:',
+      '',
+      confirmUrl,
+      '',
+      'If you did not create this account, you can safely ignore this email.',
+    ].join('\n'),
+  });
+
+  if (error) {
+    logger.error({ err: error, to }, 'Resend email failed');
+    throw new Error('Failed to send confirmation email.');
+  }
+
+  logger.info({ emailId: data?.id, to }, 'Signup confirmation email sent');
+  return data;
+}
+
+module.exports = { sendPasswordResetEmail, sendSignupConfirmationEmail };
 

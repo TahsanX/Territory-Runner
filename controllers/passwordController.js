@@ -31,6 +31,18 @@ const supabaseAdmin = createClient(
   { auth: { autoRefreshToken: false, persistSession: false } }
 );
 
+/**
+ * Look a user up by exact email. The Admin API's listUsers() has no filter
+ * option (it only paginates), so passing one returned every user.
+ */
+async function findUserIdByEmail(email) {
+  const { rows } = await query(
+    'SELECT id FROM auth.users WHERE lower(email) = $1 LIMIT 1',
+    [email]
+  );
+  return rows[0]?.id || null;
+}
+
 /** Ensure the tokens table exists. Called once on startup. */
 async function ensureTokensTable() {
   await query(`
@@ -64,13 +76,9 @@ exports.forgotPassword = async (req, res, next) => {
 
     const normalised = email.trim().toLowerCase();
 
-    // Check if the user exists in Supabase Auth (via admin API)
-    const { data: userList, error: lookupErr } =
-      await supabaseAdmin.auth.admin.listUsers({ filter: `email.eq.${normalised}` });
-
     // Even if user does not exist, respond identically to prevent enumeration.
     // But only send the email if we found them.
-    const userExists = !lookupErr && userList?.users?.length > 0;
+    const userExists = Boolean(await findUserIdByEmail(normalised));
 
     if (userExists) {
       // Delete any existing tokens for this email (only the latest counts)
@@ -135,15 +143,10 @@ exports.resetPassword = async (req, res, next) => {
 
     const tokenRow = rows[0];
 
-    // Find the Supabase user by email
-    const { data: userList, error: lookupErr } =
-      await supabaseAdmin.auth.admin.listUsers({ filter: `email.eq.${tokenRow.email}` });
-
-    if (lookupErr || !userList?.users?.length) {
+    const userId = await findUserIdByEmail(tokenRow.email);
+    if (!userId) {
       return res.status(400).json({ message: 'User account not found.' });
     }
-
-    const userId = userList.users[0].id;
 
     // Update the password via Supabase Admin API
     const { error: updateErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('partials/head') %>
+</head>
+<body class="bg-ink-100">
+  <main class="flex min-h-screen items-center justify-center px-4 py-10">
+    <div class="card card-pad w-full max-w-sm text-center">
+      <h1 class="mb-3 text-lg">Confirm your email</h1>
+      <% if (error) { %>
+      <p class="mb-4 text-sm text-danger"><%= error %></p>
+      <a href="/login" class="btn-secondary">Go to sign in</a>
+      <% } else { %>
+      <p class="mb-4 text-sm text-ink-500">One more step to activate your account.</p>
+      <form method="post" action="/auth/confirm">
+        <input type="hidden" name="token_hash" value="<%= tokenHash %>">
+        <button type="submit" class="btn-primary btn-block">Activate account</button>
+      </form>
+      <% } %>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,20 +1,135 @@
+const { createClient } = require('@supabase/supabase-js');
+const { sendSignupConfirmationEmail } = require('../utils/email');
 const Profile = require('../models/Profile');
 const UserStatistics = require('../models/UserStatistics');
 const logger = require('../utils/logger');
 const { verifyToken } = require('../middleware/authMiddleware');
 
 /**
- * Supabase Auth owns registration, login, password hashing, OAuth and token
- * issuance, so the old register/login handlers are gone along with bcrypt and
- * the hand-signed JWT. What remains is profile reading and the session-cookie
- * exchange.
+ * Supabase Auth owns accounts, password hashing, OAuth and token issuance.
+ * Signup passes through here so the confirmation mail goes out via Resend;
+ * otherwise what remains is profile reading and the session-cookie exchange.
  */
+
+const supabaseClient = (key) => createClient(process.env.SUPABASE_URL, key, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
 
 const COOKIE_BASE = {
   httpOnly: true,                                    // not readable by injected scripts
   secure: process.env.NODE_ENV === 'production',
   sameSite: 'lax',
   path: '/',
+};
+
+function setSessionCookies(res, accessToken, refreshToken, expiresIn) {
+  const maxAge = (Number(expiresIn) || 3600) * 1000;
+  res.cookie('sb-access-token', accessToken, { ...COOKIE_BASE, maxAge });
+  if (refreshToken) {
+    res.cookie('sb-refresh-token', refreshToken, {
+      ...COOKIE_BASE,
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+    });
+  }
+}
+
+/** Safety net for accounts created before the on_auth_user_created trigger. */
+function ensureProfile(claims) {
+  return Profile.ensureExists(claims.sub, {
+    username: claims.user_metadata?.username
+      || claims.user_metadata?.full_name
+      || claims.user_metadata?.name
+      || (claims.email ? claims.email.split('@')[0] : null),
+    avatarUrl: claims.user_metadata?.avatar_url,
+  });
+}
+
+/**
+ * POST /api/auth/signup
+ *
+ * admin.generateLink() creates the unconfirmed user and returns the token
+ * without Supabase sending any mail; we deliver it through Resend. Calling it
+ * again for a still-unconfirmed address issues a fresh link.
+ */
+exports.signUp = async (req, res, next) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const username = String(req.body?.username || '').trim();
+    const password = req.body?.password;
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ message: 'Enter a valid email address.' });
+    }
+    if (username.length < 2 || username.length > 50) {
+      return res.status(400).json({ message: 'Username must be 2-50 characters.' });
+    }
+    if (typeof password !== 'string' || password.length < 8) {
+      return res.status(400).json({ message: 'Password must be at least 8 characters.' });
+    }
+
+    const { data, error } = await supabaseClient(process.env.SUPABASE_SERVICE_ROLE_KEY)
+      .auth.admin.generateLink({
+        type: 'signup', email, password, options: { data: { username } },
+      });
+
+    if (error) {
+      logger.warn({ err: error.message }, 'Signup rejected');
+      const status = error.status >= 400 && error.status < 500 ? error.status : 502;
+      return res.status(status).json({ message: error.message });
+    }
+
+    const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
+    const confirmUrl = `${appUrl}/auth/confirm?token_hash=${encodeURIComponent(data.properties.hashed_token)}`;
+
+    try {
+      await sendSignupConfirmationEmail(email, confirmUrl);
+    } catch (err) {
+      logger.error({ err }, 'Failed to send confirmation email');
+      return res.status(502).json({
+        message: 'We could not send the confirmation email. Please try signing up again.',
+      });
+    }
+
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const renderConfirm = (res, status, tokenHash, error) =>
+  res.status(status).render('confirm', {
+    title: 'Confirm email', user: null, tokenHash, error,
+  });
+
+/**
+ * GET /auth/confirm only shows a button. Mail scanners open links, so verifying
+ * on GET would let them use up the single-use token before the person clicks.
+ */
+exports.showConfirm = (req, res) => {
+  const tokenHash = String(req.query.token_hash || '');
+  if (!tokenHash) return renderConfirm(res, 400, '', 'This confirmation link is incomplete.');
+  return renderConfirm(res, 200, tokenHash, null);
+};
+
+exports.confirmEmail = async (req, res, next) => {
+  try {
+    const { data, error } = await supabaseClient(process.env.SUPABASE_ANON_KEY)
+      .auth.verifyOtp({ type: 'signup', token_hash: String(req.body?.token_hash || '') });
+
+    if (error || !data.session) {
+      logger.debug({ err: error?.message }, 'Email confirmation failed');
+      return renderConfirm(res, 400, '',
+        'This link is invalid, expired or already used. Try signing in, or sign up again for a new link.');
+    }
+
+    const { access_token: accessToken, refresh_token: refreshToken, expires_in: expiresIn } = data.session;
+    const claims = await verifyToken(accessToken);
+    setSessionCookies(res, accessToken, refreshToken, expiresIn);
+    await ensureProfile(claims);
+    res.redirect(303, '/');
+  } catch (err) {
+    next(err);
+  }
 };
 
 /**
@@ -42,24 +157,8 @@ exports.createSession = async (req, res, next) => {
       return res.status(401).json({ message: 'Invalid access token.' });
     }
 
-    const maxAge = (Number(expiresIn) || 3600) * 1000;
-    res.cookie('sb-access-token', accessToken, { ...COOKIE_BASE, maxAge });
-    if (refreshToken) {
-      res.cookie('sb-refresh-token', refreshToken, {
-        ...COOKIE_BASE,
-        maxAge: 30 * 24 * 60 * 60 * 1000,
-      });
-    }
-
-    // Safety net for accounts created before the on_auth_user_created trigger
-    // existed; normally the row is already there.
-    await Profile.ensureExists(claims.sub, {
-      username: claims.user_metadata?.username
-        || claims.user_metadata?.full_name
-        || claims.user_metadata?.name
-        || (claims.email ? claims.email.split('@')[0] : null),
-      avatarUrl: claims.user_metadata?.avatar_url,
-    });
+    setSessionCookies(res, accessToken, refreshToken, expiresIn);
+    await ensureProfile(claims);
 
     logger.info({ userId: claims.sub }, 'Session established');
     res.json({ ok: true });
