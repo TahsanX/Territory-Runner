@@ -1,18 +1,26 @@
 {
   "cli": { "version": ">= 12.0.0", "appVersionSource": "remote" },
   "build": {
+    "base": {
+      "env": {
+        "REACT_NATIVE_DOWNLOADS_DIR": "/tmp/expo-native-downloads"
+      }
+    },
     "development": {
+      "extends": "base",
       "developmentClient": true,
       "distribution": "internal",
       "android": { "buildType": "apk" },
       "ios": { "simulator": false }
     },
     "preview": {
+      "extends": "base",
       "distribution": "internal",
       "channel": "preview",
       "android": { "buildType": "apk" }
     },
     "production": {
+      "extends": "base",
       "channel": "production",
       "autoIncrement": true
     }
