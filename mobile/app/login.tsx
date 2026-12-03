@@ -8,21 +8,41 @@ import {
   ENABLE_GOOGLE_OAUTH,
   signInWithGoogle,
   signInWithPassword,
-  signUp,
 } from '../lib/supabase';
+import { api } from '../lib/api';
 import { colors, radius, shadow, spacing, type as t } from '../lib/theme';
 
+type Mode = 'signin' | 'signup' | 'forgot';
+
+const COPY: Record<Mode, { sub: string; submit: string; switch: string }> = {
+  signin: {
+    sub: 'Sign in to claim your ground.',
+    submit: 'Sign in',
+    switch: 'No account? Create one',
+  },
+  signup: {
+    sub: 'Start claiming territory on your next run.',
+    submit: 'Create account',
+    switch: 'Already have an account? Sign in',
+  },
+  forgot: {
+    sub: "Enter your email and we'll send you a reset link.",
+    submit: 'Send reset link',
+    switch: 'Remember your password? Sign in',
+  },
+};
+
 /**
- * Sign in / sign up.
+ * Sign in / sign up / forgot password.
  *
- * Supabase Auth handles OAuth, password hashing, token refresh and account
- * linking by verified email, so there is no custom mobile token flow here —
- * which was a direct reason for choosing it in Phase 1.
+ * Supabase Auth handles OAuth and sign-in. Signup and password reset go through
+ * the Express API, which sends both emails with Resend, same as the web app.
  */
 export default function Login() {
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [username, setUsername] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -33,7 +53,9 @@ export default function Login() {
     const m = raw.toLowerCase();
     if (m.includes('invalid login credentials')) return 'That email and password do not match.';
     if (m.includes('email not confirmed')) return 'Confirm your email first — check your inbox.';
-    if (m.includes('already registered')) return 'That email already has an account. Try signing in.';
+    if (m.includes('already registered') || m.includes('already been registered')) {
+      return 'That email already has an account. Try signing in.';
+    }
     if (m.includes('rate limit')) return 'Too many attempts. Wait a minute and try again.';
     if (m.includes('cancelled')) return '';
     return raw;
@@ -51,28 +73,42 @@ export default function Login() {
     }
   }
 
+  function switchTo(next: Mode) {
+    setMode(next);
+    setPassword('');
+    setConfirm('');
+    setError('');
+    setNotice('');
+  }
+
   async function submit() {
     setError(''); setNotice('');
 
-    if (!email.trim()) return setError('Enter your email address.');
-    if (password.length < 8) return setError('Password must be at least 8 characters.');
+    const address = email.trim();
     if (mode === 'signup' && username.trim().length < 2) {
       return setError('Enter a display name of at least 2 characters.');
+    }
+    if (!address) return setError('Enter your email address.');
+    if (mode === 'signin' && !password) return setError('Enter your password.');
+    if (mode === 'signup') {
+      if (password.length < 8) return setError('Password must be at least 8 characters.');
+      if (password !== confirm) return setError('The passwords do not match.');
     }
 
     setBusy(true);
     try {
       if (mode === 'signin') {
-        await signInWithPassword(email.trim(), password);
+        await signInWithPassword(address, password);
+      } else if (mode === 'signup') {
+        await api.signup(address, password, username.trim());
+        // There is no session until the emailed link is confirmed.
+        switchTo('signin');
+        setNotice(`Account created. Open the link we sent to ${address}, then sign in.`);
       } else {
-        const { confirmed } = await signUp(email.trim(), password, username.trim());
-        if (!confirmed) {
-          // Email confirmation is enabled, so there is no session yet. Say so
-          // rather than appearing to hang.
-          setNotice(`Account created. Open the link we sent to ${email.trim()}, then sign in.`);
-          setMode('signin');
-          setPassword('');
-        }
+        await api.forgotPassword(address);
+        // Worded so it never reveals whether the account exists.
+        switchTo('signin');
+        setNotice('If an account exists for that email, we sent a password-reset link. It expires in 1 hour.');
       }
     } catch (err: any) {
       setError(friendly(err?.message ?? 'Something went wrong.'));
@@ -93,15 +129,11 @@ export default function Login() {
             <Text style={s.markText}>TR</Text>
           </View>
           <Text style={s.title}>Territory Runner</Text>
-          <Text style={s.sub}>
-            {mode === 'signin'
-              ? 'Sign in to claim your ground.'
-              : 'Start claiming territory on your next run.'}
-          </Text>
+          <Text style={s.sub}>{COPY[mode].sub}</Text>
         </View>
 
         <View style={s.card}>
-          {ENABLE_GOOGLE_OAUTH && (
+          {ENABLE_GOOGLE_OAUTH && mode !== 'forgot' && (
             <>
               <Pressable
                 style={[s.btn, s.btnOauth, busy && s.disabled]}
@@ -153,19 +185,36 @@ export default function Login() {
             />
           </View>
 
-          <View style={s.field}>
-            <Text style={s.label}>Password</Text>
-            <TextInput
-              style={s.input}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-              editable={!busy}
-            />
-            {mode === 'signup' && <Text style={s.hint}>At least 8 characters.</Text>}
-          </View>
+          {mode !== 'forgot' && (
+            <View style={s.field}>
+              <Text style={s.label}>Password</Text>
+              <TextInput
+                style={s.input}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                autoCapitalize="none"
+                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                editable={!busy}
+              />
+              {mode === 'signup' && <Text style={s.hint}>At least 8 characters.</Text>}
+            </View>
+          )}
+
+          {mode === 'signup' && (
+            <View style={s.field}>
+              <Text style={s.label}>Confirm password</Text>
+              <TextInput
+                style={s.input}
+                value={confirm}
+                onChangeText={setConfirm}
+                secureTextEntry
+                autoCapitalize="none"
+                autoComplete="new-password"
+                editable={!busy}
+              />
+            </View>
+          )}
 
           {!!error && <Text style={s.error}>{error}</Text>}
           {!!notice && <Text style={s.notice}>{notice}</Text>}
@@ -177,21 +226,25 @@ export default function Login() {
           >
             {busy
               ? <ActivityIndicator color={colors.white} />
-              : <Text style={s.btnPrimaryText}>
-                  {mode === 'signin' ? 'Sign in' : 'Create account'}
-                </Text>}
+              : <Text style={s.btnPrimaryText}>{COPY[mode].submit}</Text>}
           </Pressable>
 
+          {mode === 'signin' && (
+            <Pressable
+              onPress={() => switchTo('forgot')}
+              style={s.switchMode}
+              disabled={busy}
+            >
+              <Text style={s.switchText}>Forgot your password?</Text>
+            </Pressable>
+          )}
+
           <Pressable
-            onPress={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(''); }}
+            onPress={() => switchTo(mode === 'signin' ? 'signup' : 'signin')}
             style={s.switchMode}
             disabled={busy}
           >
-            <Text style={s.switchText}>
-              {mode === 'signin'
-                ? "No account? Create one"
-                : 'Already have an account? Sign in'}
-            </Text>
+            <Text style={s.switchText}>{COPY[mode].switch}</Text>
           </Pressable>
         </View>
       </ScrollView>

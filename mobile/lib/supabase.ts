@@ -123,7 +123,11 @@ export async function signInWithGoogle(): Promise<void> {
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo, skipBrowserRedirect: true },
+    options: {
+      redirectTo,
+      skipBrowserRedirect: true,
+      queryParams: { access_type: 'offline', prompt: 'consent' },
+    },
   });
   if (error) throw new Error(error.message);
   if (!data?.url) throw new Error('Could not start Google sign-in.');
@@ -171,21 +175,6 @@ async function completeSessionFromUrl(url: string): Promise<void> {
 export async function signInWithPassword(email: string, password: string): Promise<void> {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw new Error(error.message);
-}
-
-export async function signUp(
-  email: string,
-  password: string,
-  username: string
-): Promise<{ confirmed: boolean }> {
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    // Read by the on_auth_user_created trigger to name the profile row.
-    options: { data: { username } },
-  });
-  if (error) throw new Error(error.message);
-  return { confirmed: Boolean(data.session) };
 }
 
 export async function signOut(): Promise<void> {

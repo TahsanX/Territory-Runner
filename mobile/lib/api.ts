@@ -135,6 +135,18 @@ export type CalendarDay = {
 // --- Endpoints -------------------------------------------------------------
 
 export const api = {
+  /** The server creates the account and sends the confirmation mail via Resend. */
+  signup: (email: string, password: string, username: string) =>
+    request<{ ok: boolean }>(
+      'POST', '/api/auth/signup', { email, password, username }, { timeoutMs: 25000 }
+    ),
+
+  /** Resend delivers a link to the web app's /reset-password page. */
+  forgotPassword: (email: string) =>
+    request<{ message: string }>(
+      'POST', '/api/auth/forgot-password', { email }, { timeoutMs: 25000 }
+    ),
+
   profile: () => request<Profile>('GET', '/api/auth/profile'),
 
   startRun: () =>
