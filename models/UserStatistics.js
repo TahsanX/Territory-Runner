@@ -93,4 +93,27 @@ async function rankFor(userId, metric) {
   };
 }
 
-module.exports = { findByUser, addRun, leaderboard, rankFor };
+/**
+ * Site-wide totals for the signed-out landing page.
+ *
+ * Aggregates only — no usernames, no per-user rows — so this is safe to render
+ * on a public page. One sequential scan of a table with a row per user.
+ */
+async function publicTotals() {
+  const { rows } = await query(
+    `SELECT COUNT(*) FILTER (WHERE total_running_sessions > 0)::int AS runners,
+            COALESCE(SUM(total_running_sessions), 0)::int            AS runs,
+            COALESCE(SUM(total_territory_area), 0)::float8           AS area_m2,
+            COALESCE(SUM(total_distance), 0)::float8                 AS distance_km
+       FROM user_statistics`
+  );
+  const r = rows[0];
+  return {
+    runners: r.runners,
+    runs: r.runs,
+    areaM2: Number(r.area_m2),
+    distanceKm: Number(r.distance_km),
+  };
+}
+
+module.exports = { findByUser, addRun, leaderboard, rankFor, publicTotals };

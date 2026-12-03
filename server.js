@@ -12,6 +12,7 @@ const { healthCheck } = require('./config/database');
 const { requirePage, optionalAuth } = require('./middleware/authMiddleware');
 
 const authController = require('./controllers/authController');
+const UserStatistics = require('./models/UserStatistics');
 const authRoutes = require('./routes/authRoutes');
 const runRoutes = require('./routes/runRoutes');
 const territoryRoutes = require('./routes/territoryRoutes');
@@ -148,9 +149,44 @@ app.get('/reset-password', (req, res) => {
   res.render('reset-password', { title: 'Reset password', user: null });
 });
 
-// requirePage is now actually applied. The equivalent middleware previously
-// existed but was never attached to any route, so every page was public.
-app.get('/', requirePage, render('home', 'Dashboard'));
+/** Pick the unit each total reads best in, with precision to match. */
+function landingTotals(t) {
+  return {
+    runs: t.runs,
+    runners: t.runners,
+    area: t.areaM2 >= 1e6
+      ? { value: Number((t.areaM2 / 1e6).toFixed(2)), unit: 'km²', decimals: 2 }
+      : { value: Math.round(t.areaM2), unit: 'm²', decimals: 0 },
+    distance: t.distanceKm >= 100
+      ? { value: Math.round(t.distanceKm), unit: 'km', decimals: 0 }
+      : { value: Number(t.distanceKm.toFixed(1)), unit: 'km', decimals: 1 },
+  };
+}
+
+/**
+ * `/` sent signed-out visitors straight to /login, which asked for an account
+ * before anything had said what the account was for. They get the landing page
+ * now; signed-in visitors still get the dashboard.
+ */
+app.get('/', optionalAuth, async (req, res, next) => {
+  if (req.user) return render('home', 'Dashboard')(req, res, next);
+
+  let totals;
+  try {
+    totals = await UserStatistics.publicTotals();
+  } catch (err) {
+    // Worth showing with empty counters rather than a 500 if the database is
+    // asleep — this is the page that explains what the product is.
+    logger.warn({ err: err.message }, 'Landing totals unavailable');
+    totals = { runners: 0, runs: 0, areaM2: 0, distanceKm: 0 };
+  }
+
+  return res.render('landing', {
+    title: 'Run the perimeter, keep the ground inside',
+    user: null,
+    totals: landingTotals(totals),
+  });
+});
 app.get('/run', requirePage, render('run', 'Live run'));
 app.get('/summary', requirePage, render('summary', 'Summary'));
 app.get('/leaderboard', optionalAuth, render('leaderboard', 'Leaderboard'));

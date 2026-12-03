@@ -406,6 +406,80 @@
   .divide-rows > * + * {
     @apply border-t border-ink-100;
   }
+
+  /* ---- Landing page ----------------------------------------------------- */
+
+  /* Signed-out marketing page only. The app shell above stays as it is: these
+     run wider and larger than anything inside the product, where density
+     matters more than presence. */
+
+  .lp-nav {
+    @apply fixed inset-x-0 top-3 z-50 mx-auto w-[calc(100%-1.5rem)] max-w-5xl
+           rounded-xl border border-ink-200/80 bg-white/80 backdrop-blur-md
+           shadow-card;
+  }
+
+  .lp-section {
+    @apply py-16 sm:py-20;
+  }
+
+  /* Same text-only ramp as .page-title, at display size. Capped at 680px per
+     the type rules, so a long heading wraps instead of running the full width. */
+  .lp-title {
+    @apply max-w-[680px] text-4xl font-semibold leading-[1.05] tracking-tight
+           sm:text-5xl lg:text-6xl;
+    background: linear-gradient(100deg, #000000 0%, #666666 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .lp-h2 {
+    @apply max-w-[680px] text-3xl font-semibold tracking-tight sm:text-4xl;
+  }
+
+  .lp-lead {
+    @apply max-w-[600px] text-base leading-relaxed text-ink-500 sm:text-lg;
+  }
+
+  .lp-eyebrow {
+    @apply mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent-600;
+  }
+
+  /* Dependency credits, not partner logos: flat chips, no implied endorsement. */
+  .lp-chip {
+    @apply inline-flex items-center gap-2 rounded-lg border border-ink-200
+           bg-white px-3 py-2 text-sm font-medium text-ink-600
+           transition-colors duration-300 ease-base hover:text-ink-900;
+  }
+
+  .lp-counter {
+    @apply text-stat-lg numeric text-ink-900 sm:text-stat-xl;
+  }
+
+  /* Tagline reveal: words start muted and resolve in reading order. The lit
+     state is the default so the text is legible with JS off or motion reduced;
+     only the script dims them. */
+  .lp-word {
+    @apply inline-block transition-colors duration-500 ease-base;
+  }
+
+  .lp-word-dim {
+    @apply text-ink-900/30;
+  }
+
+  .lp-track {
+    @apply flex transition-transform duration-500 ease-base;
+  }
+
+  .lp-dot {
+    @apply h-1.5 rounded-full bg-ink-300 transition-all duration-300 ease-base
+           hover:bg-ink-400;
+  }
+
+  .lp-dot-active {
+    @apply w-6 bg-accent-600 hover:bg-accent-600;
+  }
 }
 
 @layer utilities {

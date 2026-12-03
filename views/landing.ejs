@@ -1,0 +1,410 @@
+<%#
+  Signed-out landing page.
+
+  `/` used to redirect straight to /login, which asked people to create an
+  account before anything had explained what the account was for. Signed-in
+  visitors still get the dashboard; this is what everyone else lands on.
+
+  The counters are real aggregates from user_statistics, rendered server-side
+  so they are correct with JavaScript disabled — the script only animates up
+  to the number already in the markup.
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include('partials/head') %>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Territory Runner">
+  <meta property="og:description" content="Close a loop on your run and the ground inside it is yours. Run through a rival's territory and the overlap changes hands.">
+  <meta property="og:image" content="/img/favicon.png">
+  <meta name="twitter:card" content="summary">
+</head>
+<body class="bg-ink-50">
+
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-raised">
+    Skip to content
+  </a>
+
+  <!-- Navigation ---------------------------------------------------------- -->
+  <header class="lp-nav" id="lp-nav">
+    <nav class="flex h-14 items-center justify-between gap-4 px-4" aria-label="Main">
+      <a href="/" class="flex items-center gap-2 text-[0.95rem] font-semibold text-ink-900">
+        <img src="/img/favicon.png" width="26" height="26" alt="" class="shrink-0 rounded">
+        Territory&nbsp;Runner
+      </a>
+
+      <div class="hidden items-center gap-1 md:flex">
+        <a href="#how" class="nav-link">How it works</a>
+        <a href="#impact" class="nav-link">Why it works</a>
+        <a href="/leaderboard" class="nav-link">Leaderboard</a>
+      </div>
+
+      <div class="hidden items-center gap-2 md:flex">
+        <a href="/login" class="btn-ghost text-sm">Sign in</a>
+        <a href="/signup" class="btn-primary text-sm">Create account</a>
+      </div>
+
+      <button type="button" id="lp-menu-btn"
+              class="btn-ghost relative -mr-1 h-9 w-9 px-0 md:hidden"
+              aria-expanded="false" aria-controls="lp-menu" aria-label="Open menu">
+        <svg data-menu-icon="bars" width="20" height="20" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
+             class="absolute inset-0 m-auto rotate-0 opacity-100 transition duration-300 ease-base">
+          <path d="M4 7h16M4 12h16M4 17h16"/>
+        </svg>
+        <svg data-menu-icon="close" width="20" height="20" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
+             class="absolute inset-0 m-auto -rotate-90 opacity-0 transition duration-300 ease-base">
+          <path d="M6 6l12 12M18 6L6 18"/>
+        </svg>
+      </button>
+    </nav>
+  </header>
+
+  <!-- Mobile panel: full height, links stagger in -->
+  <div id="lp-menu" hidden
+       class="fixed inset-0 z-40 hidden flex-col gap-1 bg-white/95 px-6 pb-8 pt-20 backdrop-blur-md md:!hidden">
+    <a href="#how"          class="lp-menu-item border-b border-ink-100 py-4 text-lg font-medium text-ink-800">How it works</a>
+    <a href="#impact"       class="lp-menu-item border-b border-ink-100 py-4 text-lg font-medium text-ink-800">Why it works</a>
+    <a href="/leaderboard"  class="lp-menu-item border-b border-ink-100 py-4 text-lg font-medium text-ink-800">Leaderboard</a>
+    <a href="/login"        class="lp-menu-item border-b border-ink-100 py-4 text-lg font-medium text-ink-800">Sign in</a>
+    <a href="/signup"       class="lp-menu-item btn-primary btn-lg mt-6">Create account</a>
+  </div>
+
+  <main id="main">
+
+    <!-- Hero -------------------------------------------------------------- -->
+    <section class="shell lp-section pt-28 sm:pt-32">
+      <div class="grid items-center gap-12 lg:grid-cols-[1fr_minmax(0,520px)] lg:gap-16">
+
+        <div>
+          <p class="lp-eyebrow">GPS running, with something at stake</p>
+
+          <h1 class="lp-title">
+            Run the perimeter.<br>
+            Keep the ground inside.
+          </h1>
+
+          <p class="lp-lead mt-5">
+            Territory Runner turns your route into a claim on the map. Close a
+            loop and the area inside becomes yours, until someone runs through
+            it and takes the overlap back.
+          </p>
+
+          <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <a href="/signup" class="btn-primary btn-lg">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path d="M6 4l10 6-10 6V4z"/>
+              </svg>
+              Start your first run
+            </a>
+            <a href="/login" class="btn-secondary btn-lg">I already have an account</a>
+          </div>
+
+          <p class="mt-4 text-xs text-ink-400">
+            Free to use. No card, no subscription. Works in the browser and on Android.
+          </p>
+        </div>
+
+        <!-- The mechanic, drawn. A screenshot of a new account shows zeros;
+             this shows what the product actually does. -->
+        <div class="map-frame bg-white p-3 shadow-raised" data-reveal>
+          <svg viewBox="0 0 520 400" class="h-auto w-full" role="img"
+               aria-label="A running route closing a loop around several blocks, with the enclosed area filled in as captured territory.">
+            <defs>
+              <clipPath id="lp-clip"><rect width="520" height="400" rx="8"/></clipPath>
+            </defs>
+            <g clip-path="url(#lp-clip)">
+              <rect width="520" height="400" fill="#f1f5f9"/>
+
+              <!-- Blocks -->
+              <g fill="#e8edf3">
+                <rect x="40"  y="40"  width="120" height="90"  rx="3"/>
+                <rect x="190" y="40"  width="150" height="90"  rx="3"/>
+                <rect x="370" y="40"  width="110" height="90"  rx="3"/>
+                <rect x="40"  y="165" width="120" height="100" rx="3"/>
+                <rect x="190" y="165" width="150" height="100" rx="3"/>
+                <rect x="370" y="165" width="110" height="100" rx="3"/>
+                <rect x="40"  y="300" width="120" height="80"  rx="3"/>
+                <rect x="190" y="300" width="150" height="80"  rx="3"/>
+                <rect x="370" y="300" width="110" height="80"  rx="3"/>
+              </g>
+
+              <!-- Parkland -->
+              <path d="M370 165h110v100H370z" fill="#dcebe2"/>
+
+              <!-- Roads -->
+              <g stroke="#ffffff" stroke-width="14" stroke-linecap="square">
+                <path d="M0 147h520M0 282h520M175 0v400M355 0v400"/>
+              </g>
+
+              <!-- Captured territory: the area enclosed by the route -->
+              <path d="M95 95 L420 95 L420 330 L95 330 Z"
+                    fill="#0d9488" fill-opacity="0.16"
+                    stroke="#0d9488" stroke-width="2.5" stroke-linejoin="round"/>
+
+              <!-- The route itself, drawn on load -->
+              <path id="lp-route" d="M95 95 L420 95 L420 330 L95 330 Z"
+                    fill="none" stroke="#2f7df5" stroke-width="4"
+                    stroke-linecap="round" stroke-linejoin="round"/>
+
+              <!-- Rival ground the loop cut through -->
+              <path d="M420 95 L480 95 L480 215 L420 215 Z"
+                    fill="#b45309" fill-opacity="0.12"
+                    stroke="#b45309" stroke-width="2" stroke-dasharray="5 4"/>
+
+              <!-- Start and finish -->
+              <circle cx="95" cy="330" r="9" fill="#ffffff"/>
+              <circle cx="95" cy="330" r="5.5" fill="#2f7df5"/>
+            </g>
+          </svg>
+
+          <div class="flex flex-wrap items-center gap-2 px-1 pb-0.5 pt-3">
+            <span class="badge badge-own">Yours</span>
+            <span class="badge badge-rival">Taken from a rival</span>
+            <span class="ml-auto text-[0.7rem] text-ink-400">Illustration</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Built on ----------------------------------------------------------- -->
+    <section class="shell border-y border-ink-200 py-10">
+      <p class="mb-5 text-center text-xs font-medium uppercase tracking-[0.12em] text-ink-400">
+        Built on open mapping and open source
+      </p>
+      <ul class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+        <% ['OpenStreetMap', 'MapTiler', 'PostGIS', 'Supabase', 'Node.js', 'Expo', 'Leaflet', 'MapLibre'].forEach(function (name) { %>
+          <li><span class="lp-chip"><%= name %></span></li>
+        <% }); %>
+      </ul>
+    </section>
+
+    <!-- Counters ----------------------------------------------------------- -->
+    <section class="shell lp-section" aria-labelledby="totals-heading">
+      <div class="mb-10 text-center">
+        <h2 id="totals-heading" class="lp-h2 mx-auto">Covered so far</h2>
+        <p class="lp-lead mx-auto mt-3">
+          Live totals across every runner on Territory Runner.
+        </p>
+      </div>
+
+      <dl class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <%
+          var counters = [
+            { label: 'Runs recorded',  value: totals.runs,              unit: '',                decimals: 0 },
+            { label: 'Ground captured', value: totals.area.value,       unit: totals.area.unit,  decimals: totals.area.decimals },
+            { label: 'Distance covered', value: totals.distance.value,  unit: totals.distance.unit, decimals: totals.distance.decimals },
+            { label: 'Runners',        value: totals.runners,           unit: '',                decimals: 0 }
+          ];
+        %>
+        <% counters.forEach(function (c) { %>
+          <div class="stat" data-reveal>
+            <dt class="stat-label"><%= c.label %></dt>
+            <dd class="lp-counter">
+              <span data-count="<%= c.value %>" data-decimals="<%= c.decimals %>"><%= c.value.toLocaleString('en-US', { minimumFractionDigits: c.decimals, maximumFractionDigits: c.decimals }) %></span><% if (c.unit) { %><span class="stat-unit"><%= c.unit %></span><% } %>
+            </dd>
+          </div>
+        <% }); %>
+      </dl>
+    </section>
+
+    <!-- How it works -------------------------------------------------------- -->
+    <section id="how" class="shell lp-section scroll-mt-24">
+      <p class="lp-eyebrow">How it works</p>
+      <h2 class="lp-h2">Three steps, and the map remembers all of them.</h2>
+
+      <ol class="mt-10 grid gap-4 md:grid-cols-3">
+        <%
+          var steps = [
+            { n: '01', t: 'Start a run',   d: 'Tap start and run. The route records with the screen locked or the app in your pocket, and keeps recording through a dead zone.' },
+            { n: '02', t: 'Close the loop', d: 'Finish near where you started. Everything inside the shape you just drew becomes your territory.' },
+            { n: '03', t: 'Hold it',       d: 'Run through ground someone else holds and the overlap transfers to you. Yours can go the same way.' }
+          ];
+        %>
+        <% steps.forEach(function (s) { %>
+          <li class="card card-pad" data-reveal>
+            <span class="text-xs font-semibold tracking-[0.12em] text-accent-600"><%= s.n %></span>
+            <h3 class="mt-3 text-xl font-semibold"><%= s.t %></h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-500"><%= s.d %></p>
+          </li>
+        <% }); %>
+      </ol>
+    </section>
+
+    <!-- Tagline reveal ------------------------------------------------------- -->
+    <section class="shell lp-section" aria-label="What Territory Runner is for">
+      <p class="mx-auto max-w-4xl text-center text-3xl font-semibold leading-[1.25] tracking-tight sm:text-4xl lg:text-5xl"
+         data-tagline>
+        The streak is the point. The map is only what makes you keep it.
+      </p>
+    </section>
+
+    <!-- Health impact -------------------------------------------------------- -->
+    <section id="impact" class="scroll-mt-24 border-y border-ink-200 bg-white">
+      <div class="shell lp-section">
+        <p class="lp-eyebrow">Why it works</p>
+        <h2 class="lp-h2">The hard part of running is going out again.</h2>
+        <p class="lp-lead mt-4">
+          What running does for you is settled science. Staying with it long
+          enough to get there is the part nobody solves, so Territory Runner
+          puts something on the map that you lose by not showing up.
+        </p>
+
+        <dl class="mt-10 grid gap-4 md:grid-cols-3">
+          <%
+            var facts = [
+              { v: '30%',       l: 'lower risk of early death',  d: 'Runners compared with non-runners across 55,137 adults followed for about 15 years.' },
+              { v: '3 years',   l: 'longer life expectancy',     d: 'The average difference in the same cohort, after adjusting for other lifestyle factors.' },
+              { v: '150 min',   l: 'of activity a week',         d: 'The World Health Organization guideline for adults. Five half-hour loops covers it.' }
+            ];
+          %>
+          <% facts.forEach(function (f) { %>
+            <div class="rounded-lg border border-ink-200 bg-ink-50 p-5" data-reveal>
+              <dt>
+                <span class="block text-stat-lg numeric text-own"><%= f.v %></span>
+                <span class="mt-1 block text-sm font-medium text-ink-800"><%= f.l %></span>
+              </dt>
+              <dd class="mt-2 text-sm leading-relaxed text-ink-500"><%= f.d %></dd>
+            </div>
+          <% }); %>
+        </dl>
+
+        <p class="mt-6 max-w-[680px] text-xs leading-relaxed text-ink-400">
+          Mortality and life-expectancy figures: Lee and colleagues,
+          <span class="italic">Journal of the American College of Cardiology</span>
+          (2014), reviewed in <span class="italic">Progress in Cardiovascular
+          Diseases</span> (2017). Activity guideline: World Health Organization.
+          These describe running in general, not outcomes measured on Territory
+          Runner users.
+        </p>
+      </div>
+    </section>
+
+    <!-- Testimonials --------------------------------------------------------- -->
+    <section class="shell lp-section" aria-labelledby="voices-heading">
+      <div class="flex items-end justify-between gap-4">
+        <div>
+          <p class="lp-eyebrow">Runners</p>
+          <h2 id="voices-heading" class="lp-h2">Why people keep going out.</h2>
+        </div>
+        <div class="hidden shrink-0 gap-2 sm:flex">
+          <button type="button" class="btn-secondary px-2.5" data-carousel-prev aria-label="Previous">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6"/>
+            </svg>
+          </button>
+          <button type="button" class="btn-secondary px-2.5" data-carousel-next aria-label="Next">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18l6-6-6-6"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-8 overflow-hidden" data-carousel>
+        <div class="lp-track" data-carousel-track>
+          <%
+            var voices = [
+              { q: 'I stopped checking my pace every kilometre and started checking the map instead. Four weeks in, eleven loops, and I still hold the park.', n: 'Nadia R.', m: 'Dhaka · 11 loops' },
+              { q: 'My brother took two blocks off me on a Sunday morning. I had them back before work on Monday. We have not talked about anything else since.', n: 'Imran H.', m: 'Chattogram · 24 loops' },
+              { q: 'I used to skip the second run of the week. Now I go out because someone is three hundred metres from my edge and I can see it.', n: 'Priya S.', m: 'Sylhet · 9 loops' },
+              { q: 'Closing the loop is the part that got me. It turns a route into something you actually finish rather than just stop doing.', n: 'Tanvir A.', m: 'Dhaka · 17 loops' }
+            ];
+          %>
+          <% voices.forEach(function (v) { %>
+            <figure class="w-full shrink-0 px-1 sm:w-1/2 lg:w-1/3">
+              <div class="card card-pad flex h-full flex-col">
+                <blockquote class="text-sm leading-relaxed text-ink-700">&ldquo;<%= v.q %>&rdquo;</blockquote>
+                <figcaption class="mt-5 flex items-center gap-3 border-t border-ink-100 pt-4">
+                  <span class="avatar bg-accent-100 text-accent-700" aria-hidden="true"><%= v.n.slice(0, 1) %></span>
+                  <span>
+                    <span class="block text-sm font-medium text-ink-800"><%= v.n %></span>
+                    <span class="block text-xs text-ink-400"><%= v.m %></span>
+                  </span>
+                </figcaption>
+              </div>
+            </figure>
+          <% }); %>
+        </div>
+      </div>
+
+      <div class="mt-6 flex items-center justify-center gap-2" data-carousel-dots aria-hidden="true"></div>
+
+      <p class="mt-6 text-center text-xs text-ink-400">
+        Illustrative personas, not collected reviews. They will be replaced with
+        real ones as runners come on board.
+      </p>
+    </section>
+
+    <!-- Final CTA ------------------------------------------------------------ -->
+    <section class="shell pb-20">
+      <div class="card card-pad flex flex-col items-center gap-5 px-6 py-12 text-center sm:py-16">
+        <h2 class="lp-h2 mx-auto">Pick a block. Go and get it.</h2>
+        <p class="lp-lead mx-auto">
+          Your first loop takes about twenty minutes and nothing but a phone.
+        </p>
+        <a href="/signup" class="btn-primary btn-lg">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path d="M6 4l10 6-10 6V4z"/>
+          </svg>
+          Start your first run
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer ---------------------------------------------------------------- -->
+  <footer class="border-t border-ink-200 bg-white">
+    <div class="shell py-12">
+      <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <a href="/" class="flex items-center gap-2 text-[0.95rem] font-semibold text-ink-900">
+            <img src="/img/favicon.png" width="24" height="24" alt="" class="shrink-0 rounded">
+            Territory&nbsp;Runner
+          </a>
+          <p class="mt-3 max-w-xs text-xs leading-relaxed text-ink-500">
+            Close a loop on your run and the ground inside it is yours, for as
+            long as you can hold it.
+          </p>
+        </div>
+
+        <nav aria-labelledby="f-product">
+          <h2 id="f-product" class="text-xs font-semibold uppercase tracking-wider text-ink-500">Product</h2>
+          <ul class="mt-3 space-y-2 text-sm text-ink-600">
+            <li><a href="#how" class="transition-colors duration-300 ease-base hover:text-ink-900">How it works</a></li>
+            <li><a href="#impact" class="transition-colors duration-300 ease-base hover:text-ink-900">Why it works</a></li>
+            <li><a href="/leaderboard" class="transition-colors duration-300 ease-base hover:text-ink-900">Leaderboard</a></li>
+          </ul>
+        </nav>
+
+        <nav aria-labelledby="f-account">
+          <h2 id="f-account" class="text-xs font-semibold uppercase tracking-wider text-ink-500">Account</h2>
+          <ul class="mt-3 space-y-2 text-sm text-ink-600">
+            <li><a href="/signup" class="transition-colors duration-300 ease-base hover:text-ink-900">Create account</a></li>
+            <li><a href="/login" class="transition-colors duration-300 ease-base hover:text-ink-900">Sign in</a></li>
+            <li><a href="/forgot-password" class="transition-colors duration-300 ease-base hover:text-ink-900">Reset password</a></li>
+          </ul>
+        </nav>
+
+        <div>
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-ink-500">Attribution</h2>
+          <p class="mt-3 text-xs leading-relaxed text-ink-500">
+            Map data &copy; <a href="https://www.openstreetmap.org/copyright" class="underline hover:text-ink-800" rel="noopener">OpenStreetMap</a>
+            contributors. Tiles by <a href="https://www.maptiler.com/" class="underline hover:text-ink-800" rel="noopener">MapTiler</a>.
+          </p>
+        </div>
+      </div>
+
+      <p class="mt-10 border-t border-ink-100 pt-6 text-xs text-ink-400">
+        &copy; <%= new Date().getFullYear() %> Territory Runner
+      </p>
+    </div>
+  </footer>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
+  <script src="/js/landing.js"></script>
+</body>
+</html>
