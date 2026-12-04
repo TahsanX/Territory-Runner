@@ -1,5 +1,6 @@
 const { createClient } = require('@supabase/supabase-js');
 const { sendSignupConfirmationEmail } = require('../utils/email');
+const cloudinary = require('../utils/cloudinary');
 const Profile = require('../models/Profile');
 const UserStatistics = require('../models/UserStatistics');
 const logger = require('../utils/logger');
@@ -211,7 +212,7 @@ exports.getUserProfile = async (req, res, next) => {
 
 exports.updateProfile = async (req, res, next) => {
   try {
-    const { username, weightKg } = req.body || {};
+    const { username, weightKg, avatarUrl } = req.body || {};
 
     if (username !== undefined) {
       const name = String(username).trim();
@@ -225,10 +226,16 @@ exports.updateProfile = async (req, res, next) => {
         return res.status(400).json({ message: 'Weight must be between 20 and 400 kg.' });
       }
     }
+    // Anything else would let a caller point every avatar on the leaderboard at
+    // a URL of their choosing.
+    if (avatarUrl !== undefined && !cloudinary.isOwnDeliveryUrl(avatarUrl)) {
+      return res.status(400).json({ message: 'Avatar must be an image uploaded through this app.' });
+    }
 
     const updated = await Profile.update(req.user.id, {
       username: username !== undefined ? String(username).trim() : undefined,
       weightKg: weightKg !== undefined ? Number(weightKg) : undefined,
+      avatarUrl,
     });
     if (!updated) return res.status(404).json({ message: 'Profile not found.' });
 
@@ -238,6 +245,51 @@ exports.updateProfile = async (req, res, next) => {
     if (err.code === '23505') {
       return res.status(409).json({ message: 'That username is already taken.' });
     }
+    next(err);
+  }
+};
+
+/**
+ * GET /api/auth/avatar-signature
+ *
+ * The browser uploads straight to Cloudinary and only asks us to sign it, so
+ * the API secret stays here and the image bytes never pass through a function
+ * that is billed by duration and capped at 4.5 MB per request.
+ */
+exports.getAvatarSignature = (req, res) => {
+  if (!cloudinary.isConfigured()) {
+    return res.status(503).json({ message: 'Avatar uploads are not configured on this server.' });
+  }
+  res.json(cloudinary.signedUpload(req.user.id));
+};
+
+/**
+ * DELETE /api/auth/account
+ *
+ * Deleting the Supabase auth user cascades to the profile, runs, territories,
+ * statistics and daily activity (config/schema.sql). territory_events keeps its
+ * rows with this user nulled out, so other runners' histories stay readable.
+ */
+exports.deleteAccount = async (req, res, next) => {
+  try {
+    // Best effort: a stranded image must not stop the account being deleted.
+    await cloudinary.destroyAvatar(req.user.id).catch((err) => {
+      logger.warn({ err: err.message, userId: req.user.id }, 'Could not remove avatar');
+    });
+
+    const { error } = await supabaseClient(process.env.SUPABASE_SERVICE_ROLE_KEY)
+      .auth.admin.deleteUser(req.user.id);
+
+    if (error) {
+      logger.error({ err: error.message, userId: req.user.id }, 'Account deletion failed');
+      return res.status(502).json({ message: 'Could not delete the account. Please try again.' });
+    }
+
+    res.clearCookie('sb-access-token', { path: '/' });
+    res.clearCookie('sb-refresh-token', { path: '/' });
+    logger.info({ userId: req.user.id }, 'Account deleted');
+    res.json({ ok: true });
+  } catch (err) {
     next(err);
   }
 };

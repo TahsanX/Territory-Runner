@@ -47,6 +47,13 @@
   .numeric {
     font-variant-numeric: tabular-nums;
   }
+
+  /* Component classes below set `display`, which outranks the `display: none`
+     preflight gives the `hidden` attribute — so anything carrying both stayed
+     on screen. The drawer is `flex`, so without this it never closed. */
+  [hidden] {
+    display: none !important;
+  }
 }
 
 @layer components {
@@ -405,6 +412,34 @@
 
   .divide-rows > * + * {
     @apply border-t border-ink-100;
+  }
+
+  /* ---- Account drawer --------------------------------------------------- */
+
+  .profile-trigger {
+    @apply inline-flex items-center gap-2 rounded px-2 py-1
+           transition-colors duration-300 ease-base hover:bg-ink-100
+           active:scale-[0.98];
+  }
+
+  .drawer-scrim {
+    @apply fixed inset-0 z-50 bg-ink-900/30 opacity-0
+           transition-opacity duration-300 ease-base;
+  }
+
+  .drawer-scrim.is-open { @apply opacity-100; }
+
+  /* Full width on a phone, a panel on anything wider. */
+  .drawer {
+    @apply fixed inset-y-0 right-0 z-50 flex w-full max-w-sm translate-x-full
+           flex-col border-l border-ink-200 bg-white shadow-overlay
+           transition-transform duration-300 ease-base;
+  }
+
+  .drawer.is-open { @apply translate-x-0; }
+
+  .drawer-body {
+    @apply flex flex-1 flex-col gap-6 overflow-y-auto p-5;
   }
 
   /* ---- Landing page ----------------------------------------------------- */

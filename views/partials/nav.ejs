@@ -17,8 +17,14 @@
       <a href="/leaderboard" class="nav-link <%= active === 'leaderboard' ? 'nav-link-active' : '' %>">Leaderboard</a>
     </div>
 
-    <div class="flex items-center gap-2">
-      <span id="nav-username" class="hidden text-sm font-medium text-ink-600 sm:inline"></span>
+    <div class="flex items-center gap-1">
+      <button type="button" id="profile-btn" class="profile-trigger"
+              aria-haspopup="dialog" aria-controls="profile-drawer" title="Your account">
+        <img id="nav-avatar" src="" alt="" hidden
+             class="h-7 w-7 shrink-0 rounded-full object-cover">
+        <span id="nav-avatar-fallback" class="avatar bg-accent-100 text-accent-700">·</span>
+        <span id="nav-username" class="hidden text-sm font-medium text-ink-600 sm:inline"></span>
+      </button>
       <button type="button" id="logout-btn" class="btn-ghost text-sm">Sign out</button>
     </div>
   </nav>
@@ -34,3 +40,5 @@
     </div>
   </div>
 </header>
+
+<%- include('profile-drawer') %>

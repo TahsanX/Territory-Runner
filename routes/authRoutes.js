@@ -20,5 +20,7 @@ router.get('/verify-reset-token', passwordController.verifyResetToken);
 
 router.get('/profile', requireAuth, authController.getUserProfile);
 router.patch('/profile', requireAuth, authController.updateProfile);
+router.get('/avatar-signature', requireAuth, authController.getAvatarSignature);
+router.delete('/account', requireAuth, authController.deleteAccount);
 
 module.exports = router;
