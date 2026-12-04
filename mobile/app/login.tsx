@@ -4,11 +4,7 @@ import {
   KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator,
 } from 'react-native';
 
-import {
-  ENABLE_GOOGLE_OAUTH,
-  signInWithGoogle,
-  signInWithPassword,
-} from '../lib/supabase';
+import { signInWithPassword } from '../lib/supabase';
 import { api } from '../lib/api';
 import { colors, radius, shadow, spacing, type as t } from '../lib/theme';
 
@@ -35,8 +31,9 @@ const COPY: Record<Mode, { sub: string; submit: string; switch: string }> = {
 /**
  * Sign in / sign up / forgot password.
  *
- * Supabase Auth handles OAuth and sign-in. Signup and password reset go through
- * the Express API, which sends both emails with Resend, same as the web app.
+ * Email and password only — there is no OAuth on mobile. Supabase Auth handles
+ * sign-in; signup and password reset go through the Express API, which sends
+ * both emails with Resend, same as the web app.
  */
 export default function Login() {
   const [mode, setMode] = useState<Mode>('signin');
@@ -57,20 +54,7 @@ export default function Login() {
       return 'That email already has an account. Try signing in.';
     }
     if (m.includes('rate limit')) return 'Too many attempts. Wait a minute and try again.';
-    if (m.includes('cancelled')) return '';
     return raw;
-  }
-
-  async function google() {
-    setError(''); setNotice(''); setBusy(true);
-    try {
-      await signInWithGoogle();
-      // The auth listener in _layout.tsx navigates on success.
-    } catch (err: any) {
-      setError(friendly(err?.message ?? 'Google sign-in failed.'));
-    } finally {
-      setBusy(false);
-    }
   }
 
   function switchTo(next: Mode) {
@@ -133,26 +117,6 @@ export default function Login() {
         </View>
 
         <View style={s.card}>
-          {ENABLE_GOOGLE_OAUTH && mode !== 'forgot' && (
-            <>
-              <Pressable
-                style={[s.btn, s.btnOauth, busy && s.disabled]}
-                onPress={google}
-                disabled={busy}
-              >
-                <Text style={s.btnOauthText}>
-                  {mode === 'signin' ? 'Continue with Google' : 'Sign up with Google'}
-                </Text>
-              </Pressable>
-
-              <View style={s.divider}>
-                <View style={s.line} />
-                <Text style={s.dividerText}>or</Text>
-                <View style={s.line} />
-              </View>
-            </>
-          )}
-
           {mode === 'signup' && (
             <View style={s.field}>
               <Text style={s.label}>Display name</Text>
@@ -284,14 +248,7 @@ const s = StyleSheet.create({
   btn: { borderRadius: radius.DEFAULT, paddingVertical: 13, alignItems: 'center', justifyContent: 'center' },
   btnPrimary: { backgroundColor: colors.accent[600] },
   btnPrimaryText: { color: colors.white, fontSize: 15, fontWeight: '600' },
-  // Google's brand guidelines require its button on a white/near-white surface.
-  btnOauth: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.ink[300] },
-  btnOauthText: { color: colors.ink[800], fontSize: 15, fontWeight: '600' },
   disabled: { opacity: 0.55 },
-
-  divider: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  line: { flex: 1, height: 1, backgroundColor: colors.ink[200] },
-  dividerText: { fontSize: 11, color: colors.ink[400] },
 
   error: { fontSize: 12, color: colors.danger, lineHeight: 17 },
   notice: { fontSize: 12, color: colors.success, lineHeight: 17 },

@@ -124,8 +124,8 @@ exports.confirmEmail = async (req, res, next) => {
 
     const { access_token: accessToken, refresh_token: refreshToken, expires_in: expiresIn } = data.session;
     const claims = await verifyToken(accessToken);
-    setSessionCookies(res, accessToken, refreshToken, expiresIn);
     await ensureProfile(claims);
+    setSessionCookies(res, accessToken, refreshToken, expiresIn);
     res.redirect(303, '/');
   } catch (err) {
     next(err);
@@ -157,8 +157,11 @@ exports.createSession = async (req, res, next) => {
       return res.status(401).json({ message: 'Invalid access token.' });
     }
 
-    setSessionCookies(res, accessToken, refreshToken, expiresIn);
+    // Profile first. The cookie used to be set before this, so when ensureProfile
+    // threw, Set-Cookie still went out with the 500 — the next attempt then sailed
+    // in on that cookie, which made a hard failure look intermittent.
     await ensureProfile(claims);
+    setSessionCookies(res, accessToken, refreshToken, expiresIn);
 
     logger.info({ userId: claims.sub }, 'Session established');
     res.json({ ok: true });

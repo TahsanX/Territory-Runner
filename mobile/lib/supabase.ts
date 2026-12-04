@@ -1,8 +1,6 @@
 import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
-import * as AuthSession from 'expo-auth-session';
-import * as WebBrowser from 'expo-web-browser';
 import Constants from 'expo-constants';
 
 /**
@@ -17,7 +15,6 @@ const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, string>;
 
 export const SUPABASE_URL = extra.supabaseUrl || '';
 export const SUPABASE_ANON_KEY = extra.supabaseAnonKey || '';
-export const ENABLE_GOOGLE_OAUTH = extra.enableGoogleOauth === 'true';
 
 /**
  * Sessions go in the Keychain / Android Keystore, never AsyncStorage.
@@ -86,8 +83,8 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     storageKey: 'tr-session',
     persistSession: true,
     autoRefreshToken: true,
-    // Mobile completes OAuth through an explicit AuthSession exchange below,
-    // not by the client parsing a browser URL.
+    // Nothing here completes a sign-in from a browser URL: the app is email
+    // and password only.
     detectSessionInUrl: false,
   },
 });
@@ -101,75 +98,6 @@ export async function accessToken(): Promise<string | null> {
 export async function currentUserId(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
   return data.session?.user?.id ?? null;
-}
-
-/**
- * Google sign-in via the system browser.
- *
- * `openAuthSessionAsync` uses ASWebAuthenticationSession on iOS and a Custom
- * Tab on Android — both of which share the system cookie jar, so someone
- * already signed in to Google is not asked to type a password again. An
- * embedded WebView would neither share that state nor be accepted by Google.
- *
- * The redirect URI must be registered in Supabase under
- * Authentication -> URL Configuration.
- */
-export async function signInWithGoogle(): Promise<void> {
-  if (!ENABLE_GOOGLE_OAUTH) {
-    throw new Error('Google sign-in is not enabled. Use email and password.');
-  }
-
-  const redirectTo = AuthSession.makeRedirectUri({ scheme: 'territoryrunner', path: 'auth' });
-
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo,
-      skipBrowserRedirect: true,
-      queryParams: { access_type: 'offline', prompt: 'consent' },
-    },
-  });
-  if (error) throw new Error(error.message);
-  if (!data?.url) throw new Error('Could not start Google sign-in.');
-
-  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-
-  if (result.type === 'cancel' || result.type === 'dismiss') {
-    throw new Error('Sign-in cancelled.');
-  }
-  if (result.type !== 'success' || !result.url) {
-    throw new Error('Sign-in did not complete.');
-  }
-
-  await completeSessionFromUrl(result.url);
-}
-
-/** Exchange whatever the redirect carried for a session. */
-async function completeSessionFromUrl(url: string): Promise<void> {
-  const parsed = new URL(url);
-
-  // PKCE flow: a code in the query string.
-  const code = parsed.searchParams.get('code');
-  if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) throw new Error(error.message);
-    return;
-  }
-
-  // Implicit flow: tokens in the fragment.
-  const fragment = new URLSearchParams(parsed.hash.replace(/^#/, ''));
-  const access_token = fragment.get('access_token');
-  const refresh_token = fragment.get('refresh_token');
-
-  if (access_token && refresh_token) {
-    const { error } = await supabase.auth.setSession({ access_token, refresh_token });
-    if (error) throw new Error(error.message);
-    return;
-  }
-
-  const description =
-    parsed.searchParams.get('error_description') || fragment.get('error_description');
-  throw new Error(description || 'Sign-in did not return a session.');
 }
 
 export async function signInWithPassword(email: string, password: string): Promise<void> {

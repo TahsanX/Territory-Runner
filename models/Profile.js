@@ -31,23 +31,42 @@ async function findWithStats(userId) {
 /**
  * The profile is normally created by the on_auth_user_created trigger. This is
  * the safety net for a user who signed up before the trigger existed.
+ *
+ * username is UNIQUE, and ON CONFLICT (id) arbitrates only the primary key — so
+ * a name already held by a *different* user raised 23505 and escaped, turning a
+ * valid sign-in into a 500. De-duplicate with a numeric suffix, which is what
+ * handle_new_user() in config/schema.sql already does for new signups.
  */
 async function ensureExists(userId, { username, avatarUrl } = {}) {
-  const fallback = username || `runner-${String(userId).slice(0, 8)}`;
-  const { rows } = await query(
-    `INSERT INTO profiles (id, username, avatar_url)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (id) DO UPDATE
-        SET avatar_url = COALESCE(profiles.avatar_url, EXCLUDED.avatar_url)
-     RETURNING id, username, avatar_url, weight_kg, created_at`,
-    [userId, fallback, avatarUrl || null]
-  );
-  await query(
-    `INSERT INTO user_statistics (user_id) VALUES ($1)
-     ON CONFLICT (user_id) DO NOTHING`,
-    [userId]
-  );
-  return rows[0];
+  const fallback = `runner-${String(userId).slice(0, 8)}`;
+  const base = String(username || fallback).replace(/\s+/g, ' ').trim().slice(0, 200) || fallback;
+
+  for (let suffix = 0; suffix <= 50; suffix += 1) {
+    const candidate = suffix === 0 ? base : `${base} ${suffix}`;
+    try {
+      const { rows } = await query(
+        `INSERT INTO profiles (id, username, avatar_url)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (id) DO UPDATE
+            SET avatar_url = COALESCE(profiles.avatar_url, EXCLUDED.avatar_url)
+         RETURNING id, username, avatar_url, weight_kg, created_at`,
+        [userId, candidate, avatarUrl || null]
+      );
+      await query(
+        `INSERT INTO user_statistics (user_id) VALUES ($1)
+         ON CONFLICT (user_id) DO NOTHING`,
+        [userId]
+      );
+      return rows[0];
+    } catch (err) {
+      // Only a taken username is worth another attempt; anything else is real.
+      const usernameTaken = err.code === '23505'
+        && String(err.constraint || '').includes('username');
+      if (!usernameTaken) throw err;
+    }
+  }
+
+  throw new Error(`Could not derive a free username from "${base}"`);
 }
 
 async function update(userId, { username, weightKg, avatarUrl }) {

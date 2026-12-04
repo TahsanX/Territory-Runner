@@ -17,7 +17,7 @@ const config: ExpoConfig = {
   slug: 'territory-running-app',
   version: '1.0.0',
   orientation: 'portrait',
-  scheme: 'territoryrunner',          // the OAuth redirect target
+  scheme: 'territoryrunner',          // deep links into the app
   userInterfaceStyle: 'light',
   newArchEnabled: false,
 
@@ -96,11 +96,6 @@ const config: ExpoConfig = {
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
     supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
     maptilerKey: process.env.EXPO_PUBLIC_MAPTILER_KEY ?? '',
-    // Off unless explicitly enabled. Google sign-in needs an OAuth client in
-    // the Google Cloud console and the provider switched on in Supabase; until
-    // both exist, the button is hidden rather than shipped broken. Kept as a
-    // string so `extra` stays all-strings for the typed read in lib/supabase.ts.
-    enableGoogleOauth: process.env.EXPO_PUBLIC_ENABLE_GOOGLE_OAUTH ?? 'false',
     eas: { projectId: process.env.EAS_PROJECT_ID ?? 'c11faa54-fc1b-40d6-b761-f0fb24766680' },
   },
 
